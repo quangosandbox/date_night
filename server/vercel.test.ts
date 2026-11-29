@@ -1,6 +1,7 @@
 // Runs the Vercel entry against a real (embedded) Postgres: persistence across requests,
 // two phones, and simultaneous swipes on the same card.
-// Skipped unless DN_PG_TEST=1 (it downloads/starts a Postgres binary).
+// Skipped unless DN_PG_TEST=1. Uses DN_PG_URL if set (CI provides a Postgres service);
+// otherwise downloads and starts an embedded Postgres.
 import EmbeddedPostgres from 'embedded-postgres';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -11,11 +12,17 @@ import { runApi } from './vercel.ts';
 
 const enabled = process.env.DN_PG_TEST === '1';
 const PORT = 54329;
-let server: EmbeddedPostgres;
+const externalUrl = process.env.DN_PG_URL;
+let server: EmbeddedPostgres | undefined;
 let pool: pg.Pool;
 
 describe.skipIf(!enabled)('Vercel entry on Postgres', () => {
   beforeAll(async () => {
+    if (externalUrl) {
+      pool = new pg.Pool({ connectionString: externalUrl, max: 4 });
+      await pool.query('DROP TABLE IF EXISTS dn_docs, dn_rate');
+      return;
+    }
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dn-pg-'));
     server = new EmbeddedPostgres({ databaseDir: dir, user: 'dn', password: 'dn', port: PORT, persistent: false, createPostgresUser: true });
     await server.initialise();

@@ -8,9 +8,19 @@ jobs:
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: dn
+          POSTGRES_PASSWORD: dn
+          POSTGRES_DB: date_night
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U dn" --health-interval 2s --health-timeout 5s --health-retries 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
@@ -19,10 +29,11 @@ jobs:
         run: npm run typecheck
       - name: Unit tests
         run: npm test
-      - name: Postgres integration tests (embedded Postgres)
+      - name: Postgres integration tests
         run: npx vitest run server/vercel.test.ts
         env:
           DN_PG_TEST: '1'
+          DN_PG_URL: postgres://dn:dn@localhost:5432/date_night
       - name: Builds (web, on-device, Vercel bundle)
         run: |
           npm run build
